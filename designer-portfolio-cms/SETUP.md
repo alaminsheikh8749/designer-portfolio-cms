@@ -173,14 +173,23 @@ Done — **https://yourdomain.com** is live with auto-renewing TLS.
 ### Option B — Vercel (frontend) + Render/Railway (backend) + Supabase (database)
 
 1. **Database → Supabase**: create a project and copy the *Session pooler*
-   connection string (Settings → Database → Connection string → URI).
+   connection string (Settings → Database → Connection string → URI). Use
+   **Session pooler**, not **Direct**: the Direct hostname
+   (`db.<ref>.supabase.co:5432`) only has an AAAA record, and Render services
+   have no IPv6 egress, so it fails with `Network is unreachable`. Session
+   pooler (`aws-0-<region>.pooler.supabase.com:6543`) is IPv4-only and works
+   without the paid IPv4 add-on. Keep the user as `postgres.<ref>` (as shown
+   in the pooler URI) and append `?sslmode=require`.
 2. **Backend → Render**: Web Service, Root Directory `designer-portfolio-cms/backend`,
    Python 3.12, Build `pip install -r requirements.txt`, Start:
    ```
    python manage.py migrate --noinput && python manage.py seed_demo && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
    ```
    Env: `DATABASE_URL` (Supabase URI — passwords containing `@ # / ? :` are
-   percent-encoded automatically by `config/settings.py`), `DJANGO_SECRET_KEY`, `JWT_SECRET`,
+   percent-encoded automatically by `config/settings.py`; the connection also
+   resolves the hostname to IPv4 and passes it as psycopg's `hostaddr`, since
+   Render has no IPv6 egress — set `DB_PREFER_IPV4=false` to disable that),
+   `DJANGO_SECRET_KEY`, `JWT_SECRET`,
    `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS=*`, `ADMIN_EMAIL`,
    `ADMIN_PASSWORD`, `SEED_DEMO=1`, `UPLOAD_ROOT=/opt/render/project/src/public/uploads`.
    Attach a **persistent disk** at that upload path (so uploads survive restarts).

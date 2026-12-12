@@ -8,6 +8,7 @@ The database lives at backend/db.sqlite3 in development; set DATABASE_URL
 (e.g. postgres://...) for production — see docker-compose.yml.
 """
 import os
+import socket
 from pathlib import Path
 from urllib.parse import quote, unquote
 
@@ -74,11 +75,44 @@ def _normalize_database_url(raw):
     return f"{scheme}://{quote(user, safe='')}:{quote(unquote(password), safe='')}@{tail}"
 
 
+def _resolve_ipv4(host, port):
+    """Return an IPv4 address for host, or None when none is available.
+
+    Render web services have no IPv6 egress, so a hostname with an AAAA record
+    can resolve to an address that fails with "Network is unreachable". Passing
+    that address as libpq's ``hostaddr`` forces the TCP connection over IPv4
+    while ``host`` is still used for TLS/SNI and certificate verification.
+    """
+    try:
+        infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+    except (OSError, ValueError, UnicodeError):
+        return None
+    for info in infos:
+        sockaddr = info[4]
+        if sockaddr and sockaddr[0]:
+            return sockaddr[0]
+    return None
+
+
+def _database_config(url):
+    """Build DATABASES["default"] from a DATABASE_URL value."""
+    config = dj_database_url.parse(_normalize_database_url(url), conn_max_age=60)
+    if (
+        os.environ.get("DB_PREFER_IPV4", "true").lower() != "false"
+        and config.get("HOST")
+        and not config.get("OPTIONS", {}).get("hostaddr")
+    ):
+        ipv4 = _resolve_ipv4(config["HOST"], config.get("PORT") or 5432)
+        if ipv4:
+            config.setdefault("OPTIONS", {})["hostaddr"] = ipv4
+    return config
+
+
 _db_url = os.environ.get("DATABASE_URL", "")
 # Ignore Prisma-style sqlite URLs ("file:...") inherited from the Next.js .env —
 # Django manages its own SQLite file; production points DATABASE_URL at Postgres.
 if _db_url and not _db_url.strip().startswith("file:"):
-    DATABASES = {"default": dj_database_url.parse(_normalize_database_url(_db_url), conn_max_age=60)}
+    DATABASES = {"default": _database_config(_db_url)}
 else:
     DATABASES = {
         "default": {
