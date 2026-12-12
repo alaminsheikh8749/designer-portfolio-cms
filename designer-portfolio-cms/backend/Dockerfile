@@ -29,9 +29,10 @@ RUN set -eu; \
 EXPOSE 8000
 
 CMD ["sh", "-c", "\
-    mkdir -p /app/public/uploads && \
+    set -e; \
+    mkdir -p /app/public/uploads; \
     cp -rn /opt/seed-uploads/. /app/public/uploads/ 2>/dev/null || true; \
-    .venv/bin/python manage.py migrate --noinput && \
+    .venv/bin/python manage.py migrate --noinput; \
     if [ \"$SEED_DEMO\" != \"0\" ]; then .venv/bin/python manage.py seed_demo; fi; \
     exec .venv/bin/gunicorn config.wsgi:application \
         --bind 0.0.0.0:8000 --workers 3 --timeout 120 \

@@ -9,6 +9,7 @@ The database lives at backend/db.sqlite3 in development; set DATABASE_URL
 """
 import os
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 import dj_database_url
 
@@ -54,11 +55,30 @@ TEMPLATES = [
     },
 ]
 
+def _normalize_database_url(raw):
+    """Percent-encode a DB password that was pasted without URL escaping.
+
+    Managed Postgres dashboards (Supabase/Render) generate passwords with
+    characters like @ # / ? : — an unescaped one makes urlparse fail before
+    Django ever connects. Encoding only the userinfo keeps host, database name
+    and query options (e.g. sslmode=require) untouched.
+    """
+    value = raw.strip()
+    if "://" not in value or "@" not in value:
+        return value
+    scheme, rest = value.split("://", 1)
+    userinfo, tail = rest.rsplit("@", 1)
+    if ":" not in userinfo:
+        return value
+    user, password = userinfo.split(":", 1)
+    return f"{scheme}://{quote(user, safe='')}:{quote(unquote(password), safe='')}@{tail}"
+
+
 _db_url = os.environ.get("DATABASE_URL", "")
 # Ignore Prisma-style sqlite URLs ("file:...") inherited from the Next.js .env —
 # Django manages its own SQLite file; production points DATABASE_URL at Postgres.
-if _db_url and not _db_url.startswith("file:"):
-    DATABASES = {"default": dj_database_url.parse(_db_url, conn_max_age=60)}
+if _db_url and not _db_url.strip().startswith("file:"):
+    DATABASES = {"default": dj_database_url.parse(_normalize_database_url(_db_url), conn_max_age=60)}
 else:
     DATABASES = {
         "default": {

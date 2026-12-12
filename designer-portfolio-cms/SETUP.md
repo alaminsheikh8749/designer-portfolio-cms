@@ -179,7 +179,8 @@ Done — **https://yourdomain.com** is live with auto-renewing TLS.
    ```
    python manage.py migrate --noinput && python manage.py seed_demo && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
    ```
-   Env: `DATABASE_URL` (Supabase), `DJANGO_SECRET_KEY`, `JWT_SECRET`,
+   Env: `DATABASE_URL` (Supabase URI — passwords containing `@ # / ? :` are
+   percent-encoded automatically by `config/settings.py`), `DJANGO_SECRET_KEY`, `JWT_SECRET`,
    `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS=*`, `ADMIN_EMAIL`,
    `ADMIN_PASSWORD`, `SEED_DEMO=1`, `UPLOAD_ROOT=/opt/render/project/src/public/uploads`.
    Attach a **persistent disk** at that upload path (so uploads survive restarts).
