@@ -1,11 +1,4 @@
-# Build context = repository ROOT (see docker-compose.yml).
-# This lets the image bundle public/uploads demo media so a fresh Docker
-# volume gets populated on first start.
 FROM python:3.12-slim
-
-# GitHub/repo-root builds use the nested project folder by default.
-# docker-compose overrides this with `--build-arg PROJECT_DIR=.`.
-ARG PROJECT_DIR=designer-portfolio-cms
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -17,15 +10,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv .venv
-COPY ${PROJECT_DIR}/backend/requirements.txt .
-RUN .venv/bin/pip install --no-cache-dir -r requirements.txt
 
-COPY ${PROJECT_DIR}/backend/ /app/
+# Render, Railway, docker-compose and local builds all send a different build
+# context (repo root, project folder, or backend folder). Copy whatever was
+# sent and locate the files by name instead of assuming a directory layout.
+COPY . /src
 
-# Demo media shipped with the repo (referenced by the seeded CMS rows).
-# Copied into the shared uploads volume on start — `cp -n` never
-# overwrites media uploaded later through the admin panel.
-COPY ${PROJECT_DIR}/public/uploads/ /opt/seed-uploads/
+RUN set -eu; \
+    REQ=$(find /src -type f -name requirements.txt -not -path '*/node_modules/*' -print -quit); \
+    if [ -z "$REQ" ]; then echo "requirements.txt not found in build context" >&2; exit 1; fi; \
+    BACKEND_DIR=$(dirname "$REQ"); \
+    cp -r "$BACKEND_DIR/." /app/; \
+    .venv/bin/pip install --no-cache-dir -r "$REQ"; \
+    mkdir -p /opt/seed-uploads; \
+    UPLOADS=$(find /src -type d -path '*/public/uploads' -print -quit || true); \
+    if [ -n "$UPLOADS" ]; then cp -r "$UPLOADS/." /opt/seed-uploads/; fi
 
 EXPOSE 8000
 

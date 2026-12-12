@@ -157,8 +157,9 @@ The acceptance suite mutates content and cleans up after itself; it must pass
 **Docker Compose (recommended parity):** `cp .env.example .env`, fill secrets,
 `docker compose up --build --detach` → Postgres + gunicorn + standalone Next.
 Uploads live in a shared volume served by Next (`/uploads/…`).
-Run this from the `designer-portfolio-cms/` folder. Compose passes
-`PROJECT_DIR=.` as a build arg because its context is the project folder.
+Run this from the `designer-portfolio-cms/` folder. The Dockerfiles locate
+`backend/` and `public/uploads/` inside whatever context they receive, so no
+build args are needed.
 
 **Docker from the repository root:** both Dockerfiles default to the nested
 project folder, so these work as-is:
@@ -167,7 +168,8 @@ docker build -f designer-portfolio-cms/backend/Dockerfile -t portfolio-api .
 docker build -f designer-portfolio-cms/Dockerfile.frontend -t portfolio-web .
 ```
 A root `.dockerignore` keeps `node_modules`, `.next` and virtualenvs out of the
-context. Override with `--build-arg PROJECT_DIR=<folder>` for other layouts.
+context. Both images also build when the context is only the project folder or
+only `backend/` (demo media is skipped in that case).
 
 **Managed hosting (live setup):** frontend → Vercel
 (`https://designer-portfolio-cms-iota.vercel.app`), API → Render

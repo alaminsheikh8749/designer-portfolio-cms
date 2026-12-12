@@ -195,11 +195,10 @@ setup, use **Media Library → Paste image link** (Google Drive file links are
 converted to direct image URLs automatically); no media file needs to be stored
 on the backend at all. Both the upload and link options are available in `#/admin`.
 
-> **Docker build context:** both Dockerfiles default to the nested project
-> folder (`designer-portfolio-cms/`), so a build from the repository root just
-> works. `docker compose` passes `--build-arg PROJECT_DIR=.` because its context
-> is already the project folder. On Render, set either the root directory to the
-> repository root or leave the default and use `backend/Dockerfile`.
+> **Docker build context:** both Dockerfiles discover `backend/` and
+> `public/uploads/` inside whatever context they receive (repository root,
+> project folder, or `backend/`), so no build args or special root-directory
+> setting are required on Render.
 
 > Option A keeps everything self-hosted and simplest — media uploads work
 > out of the box.
