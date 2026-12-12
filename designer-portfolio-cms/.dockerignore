@@ -1,4 +1,14 @@
 # ── Build-context hygiene: keep the Docker images small and secret-free ──
+# The same rules must work from the project folder AND from the repo root,
+# where everything lives under designer-portfolio-cms/.
+**/node_modules
+**/.next
+**/backend/.venv
+**/__pycache__
+**/*.pyc
+**/*.log
+**/.pytest_cache
+
 # Dependencies (installed inside the images)
 node_modules
 .next

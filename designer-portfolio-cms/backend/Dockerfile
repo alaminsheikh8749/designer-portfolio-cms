@@ -3,6 +3,10 @@
 # volume gets populated on first start.
 FROM python:3.12-slim
 
+# GitHub/repo-root builds use the nested project folder by default.
+# docker-compose overrides this with `--build-arg PROJECT_DIR=.`.
+ARG PROJECT_DIR=designer-portfolio-cms
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
@@ -13,15 +17,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv .venv
-COPY backend/requirements.txt .
+COPY ${PROJECT_DIR}/backend/requirements.txt .
 RUN .venv/bin/pip install --no-cache-dir -r requirements.txt
 
-COPY backend/ /app/
+COPY ${PROJECT_DIR}/backend/ /app/
 
 # Demo media shipped with the repo (referenced by the seeded CMS rows).
 # Copied into the shared uploads volume on start — `cp -n` never
 # overwrites media uploaded later through the admin panel.
-COPY public/uploads/ /opt/seed-uploads/
+COPY ${PROJECT_DIR}/public/uploads/ /opt/seed-uploads/
 
 EXPOSE 8000
 

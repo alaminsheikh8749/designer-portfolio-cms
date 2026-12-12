@@ -1,0 +1,14 @@
+# Repository-root hygiene (the application lives in designer-portfolio-cms/)
+# The nested project has its own .gitignore; these rules cover root-level builds.
+**/node_modules/
+**/.next/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/*.log
+**/.env
+**/.env.*
+!**/.env.example
+**/package-lock.json
+.DS_Store
+*.pem

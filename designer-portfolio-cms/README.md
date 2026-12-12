@@ -145,7 +145,8 @@ cd backend && .venv/bin/python -m pytest tests -q        # 22 tests — auth, pu
                                                           # media validation, revisions, theme
 python3 scripts/acceptance.py                            # 17 checks — the 10 required
                                                           # admin→public scenarios + restore
-bun run lint                                             # ESLint (clean)
+bun run lint                                             # ESLint
+npm run test:image-url                                   # Google Drive URL normalisation (6 tests)
 ```
 
 The acceptance suite mutates content and cleans up after itself; it must pass
@@ -156,13 +157,34 @@ The acceptance suite mutates content and cleans up after itself; it must pass
 **Docker Compose (recommended parity):** `cp .env.example .env`, fill secrets,
 `docker compose up --build --detach` → Postgres + gunicorn + standalone Next.
 Uploads live in a shared volume served by Next (`/uploads/…`).
+Run this from the `designer-portfolio-cms/` folder. Compose passes
+`PROJECT_DIR=.` as a build arg because its context is the project folder.
 
-**Managed hosting:** frontend → Vercel (set `DJANGO_INTERNAL_URL`,
-`JWT_SECRET`, `NEXT_PUBLIC_SITE_URL`); backend → Render/Railway with
-`DATABASE_URL` (Postgres), `UPLOAD_ROOT` on a persistent disk or swap the
-storage helper for S3/Cloudinary (single module: `apps/cms/views.py::_detect_mime`/
-save path). CORS is unnecessary (same-origin proxy), but the proxy target must
-be reachable from the frontend server.
+**Docker from the repository root:** both Dockerfiles default to the nested
+project folder, so these work as-is:
+```
+docker build -f designer-portfolio-cms/backend/Dockerfile -t portfolio-api .
+docker build -f designer-portfolio-cms/Dockerfile.frontend -t portfolio-web .
+```
+A root `.dockerignore` keeps `node_modules`, `.next` and virtualenvs out of the
+context. Override with `--build-arg PROJECT_DIR=<folder>` for other layouts.
+
+**Managed hosting (live setup):** frontend → Vercel
+(`https://designer-portfolio-cms-iota.vercel.app`), API → Render
+(`https://designer-portfolio-cms.onrender.com`), database → Supabase Postgres.
+Set `DJANGO_INTERNAL_URL` (the Render URL), the **same** `JWT_SECRET` on both
+services, `NEXT_PUBLIC_SITE_URL` (the Vercel URL), `DATABASE_URL`,
+`DJANGO_ALLOWED_HOSTS=*` and a persistent disk at `UPLOAD_ROOT`. Both URLs are
+also code defaults when running on Vercel. CORS is unnecessary (same-origin
+rewrite); `/api/v1/*` and, when no local file matches, `/uploads/*` are proxied
+to Django (`next.config.ts`). See `SETUP.md` for the full step-by-step.
+
+**Media library:** two modes — file upload (5 MB, magic-byte checked,
+optimised) and **paste image link**. Google Drive file links
+(`/file/d/ID/view`, `open?id=`, `uc?id=`) are converted to direct image URLs at
+render time by `src/lib/image-url.ts`; stored values are never rewritten, so
+existing local/external URLs keep working. Private/quota-limited links fall
+back gracefully instead of breaking the layout.
 
 ## 8. Honest limitations
 

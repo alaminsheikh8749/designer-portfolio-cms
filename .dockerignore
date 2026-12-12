@@ -1,0 +1,13 @@
+# Build context = repository root (GitHub / managed hosting).
+# The project itself lives in designer-portfolio-cms/ and its own
+# .dockerignore covers builds started from that folder.
+.git
+**/node_modules
+**/.next
+**/backend/.venv
+**/__pycache__
+**/*.pyc
+**/*.log
+**/.pytest_cache
+**/.env
+**/.env.*
