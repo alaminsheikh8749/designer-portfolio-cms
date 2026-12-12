@@ -190,9 +190,13 @@ Done — **https://yourdomain.com** is live with auto-renewing TLS.
    resolves the hostname to IPv4 and passes it as psycopg's `hostaddr`, since
    Render has no IPv6 egress — set `DB_PREFER_IPV4=false` to disable that),
    `DJANGO_SECRET_KEY`, `JWT_SECRET`,
-   `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS=*`, `ADMIN_EMAIL`,
-   `ADMIN_PASSWORD`, `SEED_DEMO=1`, `UPLOAD_ROOT=/opt/render/project/src/public/uploads`.
-   Attach a **persistent disk** at that upload path (so uploads survive restarts).
+   `DJANGO_DEBUG=false`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SEED_DEMO=1`,
+   `UPLOAD_ROOT=/opt/render/project/src/public/uploads`.
+   `DJANGO_ALLOWED_HOSTS` is optional: Render injects `RENDER_EXTERNAL_HOSTNAME`
+   and `config/settings.py` allows it automatically; set it only for extra
+   custom domains. `GET /` returns service info and `HEAD /` is the health
+   probe, so Render's default check passes. Attach a **persistent disk** at the
+   upload path (so uploads survive restarts).
 3. **Frontend → Vercel**: import the repo, Root Directory `designer-portfolio-cms`.
    Env: `DJANGO_INTERNAL_URL=https://designer-portfolio-cms.onrender.com`,
    `NEXT_PUBLIC_SITE_URL=https://designer-portfolio-cms-iota.vercel.app`, and the **same**

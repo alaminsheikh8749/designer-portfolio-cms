@@ -20,12 +20,32 @@ PROJECT_ROOT = BASE_DIR.parent
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-portfolio-secret-key")
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() != "false"
 
+def _allowed_hosts():
+    """Hosts accepted when DEBUG is off.
+
+    Render sets RENDER_EXTERNAL_HOSTNAME automatically, so the service URL is
+    allowed without asking operators to repeat it in DJANGO_ALLOWED_HOSTS.
+    Custom domains can still be added there as a comma-separated list.
+    """
+    hosts = {
+        host.strip()
+        for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
+        if host.strip()
+    }
+    render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    if render_host:
+        hosts.add(render_host)
+    hosts.update({"localhost", "127.0.0.1", "[::1]", "testserver"})
+    return sorted(hosts)
+
+
 if DEBUG:
     ALLOWED_HOSTS = ["*"]
 else:
-    ALLOWED_HOSTS = [
-        h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost").split(",") if h.strip()
-    ]
+    ALLOWED_HOSTS = _allowed_hosts()
+
+# Render and Caddy terminate TLS before the request reaches gunicorn.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
