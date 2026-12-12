@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { Loader2, Save } from "lucide-react";
 import { RevisionButton } from "./admin-revisions";
+import { AdminImageField } from "@/components/shared/admin-image-field";
 
 export function AdminProfileSettings({ section }: { section: "profile" | "settings" }) {
   const qc = useQueryClient();
@@ -74,7 +75,7 @@ export function AdminProfileSettings({ section }: { section: "profile" | "settin
     mutation.mutate(form);
   };
 
-  const textFields: { key: string; label: string; textarea?: boolean; type?: string }[] = isProfile
+  const textFields: { key: string; label: string; textarea?: boolean; type?: string; image?: boolean }[] = isProfile
     ? [
         { key: "name", label: "Designer name" },
         { key: "title", label: "Professional title" },
@@ -82,7 +83,7 @@ export function AdminProfileSettings({ section }: { section: "profile" | "settin
         { key: "email", label: "Public email" },
         { key: "phone", label: "Phone" },
         { key: "location", label: "Location" },
-        { key: "photoUrl", label: "Portrait URL (from media library)" },
+        { key: "photoUrl", label: "Portrait URL (media library or Google Drive link)", image: true },
         { key: "shortBio", label: "Short bio (hero paragraph)", textarea: true },
         { key: "bio", label: "Full biography (one paragraph per line)", textarea: true },
         { key: "philosophyTitle", label: "Philosophy heading" },
@@ -94,13 +95,13 @@ export function AdminProfileSettings({ section }: { section: "profile" | "settin
     : [
         { key: "siteName", label: "Site name" },
         { key: "logoText", label: "Logo wordmark" },
-        { key: "logoUrl", label: "Logo URL" },
+        { key: "logoUrl", label: "Logo URL", image: true },
         { key: "tagline", label: "Tagline" },
         { key: "metaTitle", label: "SEO title" },
         { key: "metaDescription", label: "SEO description", textarea: true },
         { key: "metaKeywords", label: "SEO keywords (comma separated)" },
-        { key: "ogImageUrl", label: "OG image URL" },
-        { key: "faviconUrl", label: "Favicon URL" },
+        { key: "ogImageUrl", label: "OG image URL", image: true },
+        { key: "faviconUrl", label: "Favicon URL", image: true },
         { key: "contactEmail", label: "Contact email" },
         { key: "whatsappUrl", label: "WhatsApp link" },
         { key: "footerText", label: "Footer text", textarea: true },
@@ -145,25 +146,36 @@ export function AdminProfileSettings({ section }: { section: "profile" | "settin
         {textFields.map((f) => (
           <div
             key={f.key}
-            className={`space-y-1.5 ${f.textarea ? "sm:col-span-2" : ""}`}
+            className={`space-y-1.5 ${f.textarea || f.image ? "sm:col-span-2" : ""}`}
           >
-            <Label className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-              {f.label}
-            </Label>
-            {f.textarea ? (
-              <Textarea
+            {f.image ? (
+              <AdminImageField
+                label={f.label}
                 value={String(form[f.key] ?? "")}
-                onChange={(e) => set(f.key, e.target.value)}
-                rows={f.key === "bio" ? 8 : 3}
-                className="border-sidebar-border bg-background"
+                onChange={(v) => set(f.key, v)}
+                compact
               />
             ) : (
-              <Input
-                type={f.type ?? "text"}
-                value={String(form[f.key] ?? "")}
-                onChange={(e) => set(f.key, e.target.value)}
-                className="border-sidebar-border bg-background"
-              />
+              <>
+                <Label className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                  {f.label}
+                </Label>
+                {f.textarea ? (
+                  <Textarea
+                    value={String(form[f.key] ?? "")}
+                    onChange={(e) => set(f.key, e.target.value)}
+                    rows={f.key === "bio" ? 8 : 3}
+                    className="border-sidebar-border bg-background"
+                  />
+                ) : (
+                  <Input
+                    type={f.type ?? "text"}
+                    value={String(form[f.key] ?? "")}
+                    onChange={(e) => set(f.key, e.target.value)}
+                    className="border-sidebar-border bg-background"
+                  />
+                )}
+              </>
             )}
           </div>
         ))}
@@ -263,21 +275,14 @@ export function AdminProfileSettings({ section }: { section: "profile" | "settin
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-              Hero fallback image URL
-            </Label>
-            <Input
-              value={String(form.heroFallbackUrl ?? "")}
-              onChange={(e) => set("heroFallbackUrl", e.target.value)}
-              className="border-sidebar-border bg-background font-mono text-sm"
-              placeholder="/uploads/demo/portrait.png"
-            />
-            <p className="text-xs text-muted-foreground">
-              Shown instead of the 3D scene when it is disabled or the device cannot render it.
-              Paste a /uploads/… URL from the Media Library.
-            </p>
-          </div>
+          <AdminImageField
+            label="Hero fallback image URL"
+            value={String(form.heroFallbackUrl ?? "")}
+            onChange={(v) => set("heroFallbackUrl", v)}
+            placeholder="/uploads/demo/portrait.png"
+            hint="Shown instead of the 3D scene when it is disabled or the device cannot render it. Media Library paths and Google Drive file links both work."
+            compact
+          />
         </section>
       )}
 

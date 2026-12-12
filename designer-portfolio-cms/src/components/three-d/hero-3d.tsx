@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { useMediaQuery, useWebGLSupport } from "@/hooks/use-media-query";
+import { cssImageValue } from "@/lib/image-url";
 
 const HeroScene = dynamic(() => import("./hero-scene"), {
   ssr: false,
@@ -34,12 +35,13 @@ export function Hero3D({ flags }: { flags?: HeroFlags }) {
 
   if (fallback) {
     // Admin-provided static image wins over the procedural gradient fallback.
-    if (flags?.heroFallbackUrl) {
+    const fallbackImage = cssImageValue(flags?.heroFallbackUrl);
+    if (fallbackImage) {
       return (
         <div className="absolute inset-0" aria-hidden>
           <div
             className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url("${flags.heroFallbackUrl}")` }}
+            style={{ backgroundImage: fallbackImage }}
           />
           <div className="absolute inset-0 bg-background/45" />
         </div>

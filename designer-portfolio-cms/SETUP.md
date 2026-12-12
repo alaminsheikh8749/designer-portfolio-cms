@@ -170,17 +170,30 @@ sudo systemctl reload caddy
 
 Done — **https://yourdomain.com** is live with auto-renewing TLS.
 
-### Option B — Vercel (frontend) + Railway (backend + database)
+### Option B — Vercel (frontend) + Render/Railway (backend) + Supabase (database)
 
-1. **Backend + DB → Railway** (railway.app): create a PostgreSQL instance and
-   a service from the `backend/` folder (start command:
-   `python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000`).
-   Set env vars from `.env` (`DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY`,
-   `JWT_SECRET`, `DATABASE_URL` given by Railway, `DJANGO_ALLOWED_HOSTS=*`).
-2. **Frontend → Vercel**: import the repo. Set `DJANGO_INTERNAL_URL` to your
-   Railway backend URL and `NEXT_PUBLIC_SITE_URL` to your Vercel URL.
-   ⚠ Vercel's filesystem is read-only/ephemeral — for media uploads use an
-   S3/Cloudinary-backed storage or keep the media on the Railway volume.
+1. **Database → Supabase**: create a project and copy the *Session pooler*
+   connection string (Settings → Database → Connection string → URI).
+2. **Backend → Render**: Web Service, Root Directory `designer-portfolio-cms/backend`,
+   Python 3.12, Build `pip install -r requirements.txt`, Start:
+   ```
+   python manage.py migrate --noinput && python manage.py seed_demo && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+   ```
+   Env: `DATABASE_URL` (Supabase), `DJANGO_SECRET_KEY`, `JWT_SECRET`,
+   `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS=*`, `ADMIN_EMAIL`,
+   `ADMIN_PASSWORD`, `SEED_DEMO=1`, `UPLOAD_ROOT=/opt/render/project/src/public/uploads`.
+   Attach a **persistent disk** at that upload path (so uploads survive restarts).
+3. **Frontend → Vercel**: import the repo, Root Directory `designer-portfolio-cms`.
+   Env: `DJANGO_INTERNAL_URL=https://designer-portfolio-cms.onrender.com`,
+   `NEXT_PUBLIC_SITE_URL=https://designer-portfolio-cms-iota.vercel.app`, and the **same**
+   `JWT_SECRET` as Render. Redeploy after changing any env var.
+
+`next.config.ts` proxies `/api/v1/*` to the backend, and falls back to the
+backend for `/uploads/*` only when the file is not in the Vercel build — so
+uploaded media works without a writable frontend disk. For a fully stateless
+setup, use **Media Library → Paste image link** (Google Drive file links are
+converted to direct image URLs automatically); no media file needs to be stored
+on the backend at all. Both the upload and link options are available in `#/admin`.
 
 > Option A keeps everything self-hosted and simplest — media uploads work
 > out of the box.

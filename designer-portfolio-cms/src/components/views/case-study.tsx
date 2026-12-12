@@ -8,7 +8,7 @@ import { Reveal, RevealLines } from "@/components/animations";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { ProjectCard } from "@/components/portfolio/project-card";
 import { ArrowLeft, ArrowRight, Calendar, Building2, Layers, Eye, Wrench } from "lucide-react";
-import Image from "next/image";
+import { CmsImage } from "@/components/shared/cms-image";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/lib/types";
 
@@ -101,7 +101,7 @@ export function CaseStudyView({
       <section className="relative">
         <div className="relative h-[62vh] min-h-[420px] w-full overflow-hidden bg-elevated">
           {project.coverUrl ? (
-            <Image
+            <CmsImage
               src={project.coverUrl}
               alt={`${project.title} cover artwork`}
               fill
@@ -257,7 +257,7 @@ export function CaseStudyView({
             {gallery.map((img, i) => (
               <Reveal key={img.id} delay={0.05}>
                 <figure className={cn("relative overflow-hidden bg-elevated", i % 3 === 1 ? "aspect-[16/9]" : "aspect-[4/3]")}>
-                  <Image
+                  <CmsImage
                     src={img.url}
                     alt={img.alt || `${project.title} gallery image ${i + 1}`}
                     fill

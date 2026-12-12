@@ -27,7 +27,9 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
-def _fresh_buckets():
+def _fresh_buckets(tmp_path, settings):
+    # Keep generated test uploads out of the committed public/uploads folder.
+    settings.UPLOAD_ROOT = tmp_path
     _buckets.clear()
     yield
     _buckets.clear()
@@ -290,6 +292,41 @@ def test_media_patch_alt_caption_folder(auth_client):
     assert res.status_code == 200
     data = res.json()["data"]
     assert data["alt"] == "new alt" and data["caption"] == "new caption"
+
+
+def test_media_link_asset_create_normalises_drive_url(auth_client):
+    client = auth_client
+    file_id = "1AbCdEfGhIjKlMnOpQrStUvWxYz123456"
+    res = client.post(
+        "/api/v1/admin/media",
+        {
+            "url": f"https://drive.google.com/file/d/{file_id}/view?usp=sharing",
+            "folder": "projects",
+            "alt": "Drive artwork",
+        },
+        format="json",
+    )
+    assert res.status_code == 201
+    asset = res.json()["data"]
+    assert asset["url"] == (
+        f"https://drive.usercontent.google.com/download?id={file_id}&export=view&authuser=0"
+    )
+    assert asset["folder"] == "projects" and asset["alt"] == "Drive artwork"
+    assert asset["size"] == 0 and asset["thumbUrl"] == ""
+
+    # Linked assets are deletable without touching any local file.
+    assert client.delete(f"/api/v1/admin/media/{asset['id']}").status_code == 200
+
+
+def test_media_link_validation_and_duplicates(auth_client):
+    client = auth_client
+    for bad in ["", "not-a-url", "/uploads/demo/a.png", "https://drive.google.com/drive/folders/1AbC"]:
+        res = client.post("/api/v1/admin/media", {"url": bad}, format="json")
+        assert res.status_code == 422, bad
+
+    url = "https://images.example.com/hero.webp"
+    assert client.post("/api/v1/admin/media", {"url": url}, format="json").status_code == 201
+    assert client.post("/api/v1/admin/media", {"url": url}, format="json").status_code == 409
 
 
 # ─────────────────────────── homepage builder ───────────────────────────

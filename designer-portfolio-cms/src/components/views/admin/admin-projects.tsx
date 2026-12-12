@@ -1,9 +1,14 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { adminApi } from "@/services/api";
 import type { Project, ProjectImageItem, MediaAsset } from "@/lib/types";
+import {
+  isGoogleDriveUrl,
+  normalizeImageUrl,
+  validateImageUrl,
+} from "@/lib/image-url";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -826,6 +831,7 @@ function ProjectDialog({
                     url={form.thumbnailUrl}
                     onPick={() => setPickerField("thumbnailUrl")}
                     onClear={() => set("thumbnailUrl", "")}
+                    onUrlChange={(v) => set("thumbnailUrl", v)}
                   />
                 </Field>
                 <Field label="Cover image (case study hero)">
@@ -833,6 +839,7 @@ function ProjectDialog({
                     url={form.coverUrl}
                     onPick={() => setPickerField("coverUrl")}
                     onClear={() => set("coverUrl", "")}
+                    onUrlChange={(v) => set("coverUrl", v)}
                   />
                 </Field>
               </div>
@@ -840,8 +847,23 @@ function ProjectDialog({
               <Field label={`Gallery (${gallery.length} images — reorder with arrows)`}>
                 <div className="space-y-2">
                   {gallery.map((g, i) => (
-                    <div key={`${g.url}-${i}`} className="flex items-center gap-2 rounded-sm border border-sidebar-border bg-background p-2">
-                      <img src={g.url} alt={g.alt || ""} className="h-14 w-20 shrink-0 object-cover" />
+                    <div key={`${g.url}-${i}`} className="flex flex-wrap items-center gap-2 rounded-sm border border-sidebar-border bg-background p-2">
+                      <div className="relative h-14 w-20 shrink-0 overflow-hidden bg-elevated">
+                        <img
+                          src={normalizeImageUrl(g.url)}
+                          alt={g.alt || ""}
+                          onError={(e) => { e.currentTarget.style.display = "none"; }}
+                          className="size-full object-cover"
+                        />
+                      </div>
+                      <Input
+                        value={g.url ?? ""}
+                        onChange={(e) =>
+                          setGallery((gs) => gs.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))
+                        }
+                        placeholder="Image URL or Google Drive link"
+                        className="h-9 min-w-[180px] flex-1 border-sidebar-border bg-elevated font-mono text-xs"
+                      />
                       <Input
                         value={g.alt ?? ""}
                         onChange={(e) =>
@@ -949,7 +971,7 @@ function ProjectDialog({
                   className="group relative aspect-square overflow-hidden rounded-sm border border-sidebar-border"
                   aria-label={`Select ${a.originalName}`}
                 >
-                  <img src={a.url} alt={a.alt || a.originalName} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                  <img src={a.thumbUrl || normalizeImageUrl(a.url)} alt={a.alt || a.originalName} loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.opacity = "0"; }} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                   {pickerField === "gallery" && gallery.some((g) => g.url === a.url) && (
                     <span className="absolute inset-0 flex items-center justify-center bg-primary/80 text-xs font-semibold text-primary-foreground">
                       Added
@@ -978,12 +1000,51 @@ function Field({ label, children, className }: { label: string; children: React.
   );
 }
 
-function MediaSlot({ url, onPick, onClear }: { url: string; onPick: () => void; onClear: () => void }) {
+function MediaSlot({
+  url,
+  onPick,
+  onClear,
+  onUrlChange,
+}: {
+  url: string;
+  onPick: () => void;
+  onClear: () => void;
+  onUrlChange: (value: string) => void;
+}) {
+  const [debounced, setDebounced] = useState(url);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(url), 400);
+    return () => clearTimeout(timer);
+  }, [url]);
+
+  const previewSrc = normalizeImageUrl(debounced);
+  const failed = Boolean(previewSrc) && failedSrc === previewSrc;
+  const issue = validateImageUrl(url);
+
   return (
     <div className="space-y-2">
       {url ? (
         <div className="relative">
-          <img src={url} alt="Selected" className="aspect-[16/9] w-full rounded-sm border border-sidebar-border object-cover" />
+          <img
+            src={previewSrc || url}
+            alt="Selected"
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={() => setFailedSrc(null)}
+            onError={() => setFailedSrc(previewSrc)}
+            className="aspect-[16/9] w-full rounded-sm border border-sidebar-border object-cover"
+          />
+          {failed && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-sm bg-elevated/95 px-2 text-center text-[11px] text-muted-foreground">
+              <span>Preview could not load.</span>
+              {isGoogleDriveUrl(url) && (
+                <span className="max-w-[90%]">Share the file as “Anyone with the link”.</span>
+              )}
+            </div>
+          )}
           <Button size="icon" variant="ghost" onClick={onClear} className="absolute right-2 top-2 bg-black/60 text-white" aria-label="Clear image">
             <X className="size-4" />
           </Button>
@@ -996,6 +1057,19 @@ function MediaSlot({ url, onPick, onClear }: { url: string; onPick: () => void; 
           <ImagePlus className="size-5" aria-hidden />
           Choose from media library
         </button>
+      )}
+      <Input
+        value={url}
+        onChange={(e) => onUrlChange(e.target.value)}
+        placeholder="Or paste an image URL / Google Drive link"
+        className="h-9 border-sidebar-border bg-background font-mono text-xs"
+        aria-invalid={Boolean(issue)}
+      />
+      {isGoogleDriveUrl(url) && (
+        <p className="text-[11px] text-primary">Google Drive link detected — the direct image URL is used automatically.</p>
+      )}
+      {issue && (
+        <p className="text-[11px] text-destructive" role="alert">{issue}</p>
       )}
       {url && (
         <Button size="sm" variant="outline" onClick={onPick} className="w-full border-sidebar-border text-xs">

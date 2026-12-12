@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { UploadCloud, Trash2, Loader2, Search, Pencil } from "lucide-react";
+import { UploadCloud, Trash2, Loader2, Search, Pencil, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { normalizeImageUrl, validateImageUrl } from "@/lib/image-url";
+import { AdminImageField } from "@/components/shared/admin-image-field";
 import { describeMutationError } from "./admin-error-details";
 
 const FOLDERS = ["general", "projects", "profile", "blog"];
@@ -20,8 +22,11 @@ export function AdminMedia() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [folder, setFolder] = useState("all");
   const [q, setQ] = useState("");
-  const [uploading, setUploading] = useState(false);
   const [uploadFolder, setUploadFolder] = useState("projects");
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkAlt, setLinkAlt] = useState("");
+  const [linkCaption, setLinkCaption] = useState("");
   const [editing, setEditing] = useState<{ id: string; alt: string; caption: string } | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -38,6 +43,26 @@ export function AdminMedia() {
       toast.success("Upload complete");
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+
+  const linkMutation = useMutation({
+    mutationFn: () =>
+      adminApi.createMediaLink({
+        url: linkUrl.trim(),
+        folder: uploadFolder,
+        alt: linkAlt.trim(),
+        caption: linkCaption.trim(),
+      }),
+    onSuccess: () => {
+      invalidate();
+      setLinkOpen(false);
+      setLinkUrl("");
+      setLinkAlt("");
+      setLinkCaption("");
+      toast.success("Image link added to media library");
+    },
+    onError: async (e: Error, url) =>
+      toast.error(await describeMutationError(e, "/api/v1/admin/media", { method: "POST", body: JSON.stringify({ url }) })),
   });
 
   const altMutation = useMutation({
@@ -78,6 +103,8 @@ export function AdminMedia() {
   };
 
   const assets = data?.data ?? [];
+  const busy = uploadMutation.isPending || linkMutation.isPending;
+  const linkError = linkUrl.trim() ? validateImageUrl(linkUrl) : "Enter an image URL";
 
   return (
     <div className="space-y-5">
@@ -104,13 +131,24 @@ export function AdminMedia() {
         </select>
         <Button
           onClick={() => fileRef.current?.click()}
-          disabled={uploading}
+          disabled={busy}
           className="bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
         >
           {uploadMutation.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <UploadCloud className="size-4" aria-hidden />}
           Upload images
         </Button>
-        <span className="text-xs text-muted-foreground">JPEG · PNG · WebP · GIF · SVG — max {MAX_MB} MB</span>
+        <Button
+          variant="outline"
+          onClick={() => setLinkOpen(true)}
+          disabled={busy}
+          className="border-sidebar-border"
+        >
+          {linkMutation.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
+          Paste image link
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          Upload JPEG · PNG · WebP · GIF · SVG (max {MAX_MB} MB), or paste an image / Google Drive link
+        </span>
 
         <div className="ml-auto flex items-center gap-2">
           <div className="flex gap-1">
@@ -151,7 +189,7 @@ export function AdminMedia() {
         <div className="border border-dashed border-sidebar-border p-14 text-center">
           <UploadCloud className="mx-auto size-10 text-muted-foreground" aria-hidden />
           <p className="mt-4 text-sm text-muted-foreground">
-            No assets yet — upload your first image.
+            No assets yet — upload an image or paste an image link.
           </p>
         </div>
       ) : (
@@ -159,17 +197,24 @@ export function AdminMedia() {
           {assets.map((a) => (
             <figure key={a.id} className="group relative overflow-hidden rounded-sm border border-sidebar-border bg-elevated">
               <img
-                src={a.url}
+                src={a.thumbUrl || normalizeImageUrl(a.url)}
                 alt={a.alt || a.originalName}
                 className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 loading="lazy"
+                decoding="async"
+                onError={(e) => { e.currentTarget.style.opacity = "0"; }}
               />
+              {a.mimeType === "image/external" && (
+                <span className="absolute left-2 top-2 bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white">
+                  Link
+                </span>
+              )}
               <figcaption className="p-2.5">
-                <p className="truncate text-[11px] font-medium" title={a.originalName}>
+                <p className="truncate text-[11px] font-medium" title={a.url}>
                   {a.originalName}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
-                  {(a.size / 1024).toFixed(0)} KB · {a.folder}
+                  {a.size ? `${(a.size / 1024).toFixed(0)} KB` : "Linked"} · {a.folder}
                 </p>
               </figcaption>
               <div className="absolute inset-x-0 top-0 flex justify-end gap-1.5 bg-gradient-to-b from-black/70 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
@@ -196,6 +241,76 @@ export function AdminMedia() {
           ))}
         </div>
       )}
+
+      {/* Paste-link dialog — option 2 of the media library */}
+      <Dialog open={linkOpen} onOpenChange={(o) => !o && setLinkOpen(false)}>
+        <DialogContent className="admin-scroll max-h-[92vh] max-w-lg overflow-y-auto border-sidebar-border bg-elevated">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl">Add image by link</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <AdminImageField
+              label="Image URL"
+              value={linkUrl}
+              onChange={setLinkUrl}
+              placeholder="https://drive.google.com/file/d/FILE_ID/view or https://…/image.webp"
+              hint="Google Drive links are converted automatically. Share the file as “Anyone with the link” — private files cannot be displayed."
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                  Alt text
+                </Label>
+                <Input
+                  value={linkAlt}
+                  onChange={(e) => setLinkAlt(e.target.value)}
+                  placeholder="Describe this image"
+                  className="border-sidebar-border bg-background"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                  Caption
+                </Label>
+                <Input
+                  value={linkCaption}
+                  onChange={(e) => setLinkCaption(e.target.value)}
+                  placeholder="Optional caption"
+                  className="border-sidebar-border bg-background"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Save in folder
+              </Label>
+              <select
+                value={uploadFolder}
+                onChange={(e) => setUploadFolder(e.target.value)}
+                className="h-10 w-full rounded-sm border border-sidebar-border bg-background px-3 text-sm"
+                aria-label="Link folder"
+              >
+                {FOLDERS.map((f) => (
+                  <option key={f} value={f}>{f}</option>
+                ))}
+              </select>
+            </div>
+            {linkError && <p className="text-[11px] text-destructive">{linkError}</p>}
+            <Button
+              onClick={() => linkMutation.mutate()}
+              disabled={Boolean(linkError) || linkMutation.isPending}
+              className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              {linkMutation.isPending ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Link2 className="size-4" aria-hidden />
+              )}
+              Add to media library
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Alt text / caption dialog */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>

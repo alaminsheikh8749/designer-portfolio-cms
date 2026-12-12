@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { AdminImageField } from "@/components/shared/admin-image-field";
 import {
   DndContext,
   KeyboardSensor,
@@ -653,16 +654,13 @@ function SectionEditDialog({
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field label="Background image URL">
-                  <Input
+                <Field label="Background image URL" className="sm:col-span-2">
+                  <AdminImageField
                     value={form.backgroundUrl}
-                    onChange={(e) => set("backgroundUrl", e.target.value)}
-                    className="border-sidebar-border bg-background font-mono text-sm"
-                    placeholder="/uploads/demo/og-image.png"
+                    onChange={(v) => set("backgroundUrl", v)}
+                    placeholder="/uploads/demo/og-image.png or a Google Drive file link"
+                    compact
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Paste a /uploads/… URL from the Media Library.
-                  </p>
                 </Field>
               </div>
 

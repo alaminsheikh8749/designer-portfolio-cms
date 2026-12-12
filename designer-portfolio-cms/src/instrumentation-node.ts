@@ -3,6 +3,10 @@
  * See src/instrumentation.ts for the runtime guard.
  */
 export async function register() {
+  // Managed/serverless hosts (Vercel) run Django as a separate service and
+  // have no Python runtime or writable disk here — never try to spawn it.
+  if (process.env.VERCEL) return;
+
   const net = await import("node:net");
   const fs = await import("node:fs");
   const path = await import("node:path");

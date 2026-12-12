@@ -3,6 +3,7 @@ import secrets
 import shutil
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.db.models import Max, Q
@@ -64,10 +65,61 @@ from apps.portfolio.serializers import ProjectSerializer
 
 FOLDER_RE = re.compile(r"[^a-z0-9_-]")
 
+DRIVE_HOSTS = {
+    "drive.google.com",
+    "drive.usercontent.google.com",
+    "drive.googleusercontent.com",
+}
+DRIVE_DIRECT = "https://drive.usercontent.google.com/download"
+LINK_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
 
 def _sanitize_folder(folder):
     cleaned = FOLDER_RE.sub("", str(folder or "").lower())[:40]
     return cleaned or "general"
+
+
+def normalize_image_url(raw):
+    """Mirror of the frontend helper: turn a Drive share link into a direct image URL.
+
+    No network access happens here — the browser applies the Drive file's own
+    sharing permissions when it later loads the URL.
+    """
+    value = str(raw or "").strip()
+    if not value:
+        return ""
+    try:
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return value
+    if host not in DRIVE_HOSTS:
+        return value
+    match = re.search(r"/file/d/([A-Za-z0-9_-]+)", parsed.path)
+    file_id = match.group(1) if match else (parse_qs(parsed.query).get("id") or [None])[0]
+    if file_id and LINK_ID_RE.fullmatch(file_id):
+        return f"{DRIVE_DIRECT}?id={file_id}&export=view&authuser=0"
+    return value
+
+
+def validate_link_url(raw):
+    """Return an error message for an unacceptable pasted image URL, else None."""
+    value = str(raw or "").strip()
+    if not value:
+        return "Image URL is required"
+    if len(value) > 500:
+        return "Image URL is too long (max 500 characters)"
+    if not re.match(r"^https?://", value, re.I):
+        return "Use a full http(s) URL — for example a Google Drive file link"
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return "This image URL is not valid"
+    if not parsed.netloc:
+        return "This image URL is not valid"
+    if (parsed.hostname or "").lower() in DRIVE_HOSTS and not normalize_image_url(value).startswith(DRIVE_DIRECT):
+        return "This Google Drive link has no file ID. Use a file link such as /file/d/FILE_ID/view."
+    return None
 
 
 # ============================ PUBLIC ============================
@@ -490,7 +542,7 @@ class AdminMediaView(APIView):
     def post(self, request):
         file = request.FILES.get("file")
         if file is None:
-            raise HttpError("No file provided", 400)
+            return self._create_link(request)
         if file.size > settings.MAX_UPLOAD_SIZE:
             raise HttpError("File too large (max 5 MB)", 413)
 
@@ -574,6 +626,43 @@ class AdminMediaView(APIView):
         )
         return success(MediaAssetSerializer(asset).data, 201)
 
+    def _create_link(self, request):
+        """Second media-library mode: register an existing image URL as an asset.
+
+        Only the URL is stored — nothing is downloaded or proxied, so private
+        Drive files stay private and no server-side fetch quota is consumed.
+        """
+        body = request.data if isinstance(request.data, dict) else {}
+        raw_url = str(body.get("url") or "").strip()
+        error = validate_link_url(raw_url)
+        if error:
+            raise HttpError(error, 422)
+        url = normalize_image_url(raw_url)
+        if MediaAsset.objects.filter(url=url).exists():
+            raise HttpError("This image link is already in the media library", 409)
+
+        folder = _sanitize_folder(body.get("folder") or "general")
+        alt = str(body.get("alt") or "")[:300]
+        caption = str(body.get("caption") or "")[:500]
+        original = Path(urlsplit(url).path).name or "image-link"
+        original = re.sub(r"[^a-zA-Z0-9._-]", "_", original)[:200] or "image-link"
+
+        asset = MediaAsset.objects.create(
+            filename=f"link-{secrets.token_hex(6)}",
+            originalName=original,
+            url=url,
+            mimeType="image/external",
+            size=0,
+            width=None,
+            height=None,
+            alt=alt,
+            caption=caption,
+            folder=folder,
+            thumbUrl="",
+            uploadedBy=request.admin_obj,
+        )
+        return success(MediaAssetSerializer(asset).data, 201)
+
 
 def _media_references(url):
     refs = []
@@ -638,8 +727,8 @@ class AdminMediaDetailView(APIView):
             return fail("Asset is still in use", 409, details=refs)
         root = Path(settings.UPLOAD_ROOT).resolve()
         for target in (asset.url, asset.thumbUrl):
-            if not target:
-                continue
+            if not target or not target.startswith("/uploads/"):
+                continue  # linked/external assets have no local file to remove
             path = (root / target.removeprefix("/uploads/")).resolve()
             if root == path or root not in path.parents:
                 continue  # refuse paths escaping the upload root

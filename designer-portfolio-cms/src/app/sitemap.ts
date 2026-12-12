@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://adrianvale.studio";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://designer-portfolio-cms-iota.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticRoutes = [

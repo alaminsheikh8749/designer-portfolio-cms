@@ -12,7 +12,8 @@ import type { HomepageSection, SectionType } from "@/lib/cms-types";
 import type { Project, WebsiteSettings } from "@/lib/types";
 import { ArrowRight, ArrowUpRight, Quote, Star } from "lucide-react";
 import { motion } from "framer-motion";
-import Image from "next/image";
+import { CmsImage } from "@/components/shared/cms-image";
+import { cssImageValue } from "@/lib/image-url";
 import { cn } from "@/lib/utils";
 import "@/app/sections.css";
 
@@ -91,14 +92,14 @@ function statParts(value: string): { to: number; suffix: string } | null {
 function HeroSection({ section, preview }: { section: HomepageSection; preview?: boolean }) {
   // Hero is a self-contained full-bleed section (its own noise/grid texture,
   // overlays and 100svh height) — the shell only supplies background extras.
-  const backgroundUrl = section.backgroundUrl;
+  const backgroundUrl = cssImageValue(section.backgroundUrl);
   return (
     <div className="relative" data-section-type="hero">
       {backgroundUrl ? (
         <>
           <div
             className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url("${backgroundUrl}")` }}
+            style={{ backgroundImage: backgroundUrl }}
             aria-hidden
           />
           <div className="absolute inset-0 bg-background/70" aria-hidden />
@@ -126,7 +127,7 @@ function MarqueeSection({ section, preview }: { section: HomepageSection; previe
       {section.backgroundUrl ? (
         <div
           className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url("${section.backgroundUrl}")` }}
+          style={{ backgroundImage: cssImageValue(section.backgroundUrl) ?? undefined }}
           aria-hidden
         />
       ) : null}
@@ -258,7 +259,7 @@ function AboutPreviewSection({ section, index }: { section: HomepageSection; ind
       <Reveal className="relative">
         <div className="relative aspect-[4/5] max-h-[640px] w-full overflow-hidden bg-elevated">
           {p?.photoUrl ? (
-            <Image
+            <CmsImage
               src={p.photoUrl}
               alt={`Portrait of ${p.name}`}
               fill
@@ -754,7 +755,8 @@ function SectionShell({
   index?: string;
   preview?: boolean;
 }) {
-  const { sectionType, backgroundStyle, backgroundUrl } = section;
+  const { sectionType, backgroundStyle } = section;
+  const backgroundUrl = cssImageValue(section.backgroundUrl);
   if (sectionType === "hero" || sectionType === "marquee") {
     // Full-bleed structural sections manage their own height/bands.
     return <>{renderSection(section, index, preview)}</>;
@@ -775,7 +777,7 @@ function SectionShell({
         <>
           <div
             className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url("${backgroundUrl}")` }}
+            style={{ backgroundImage: backgroundUrl ?? undefined }}
             aria-hidden
           />
           <div className="absolute inset-0 bg-background/85" aria-hidden />

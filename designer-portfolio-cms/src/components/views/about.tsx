@@ -8,7 +8,7 @@ import { SectionHeading } from "@/components/shared/section-heading";
 import { Reveal, RevealLines, Counter } from "@/components/animations";
 import { Fragment } from "react";
 import { Download, MapPin, ArrowUpRight } from "lucide-react";
-import Image from "next/image";
+import { CmsImage } from "@/components/shared/cms-image";
 
 export function AboutView() {
   useSeo(
@@ -31,7 +31,7 @@ export function AboutView() {
           <Reveal>
             <div className="relative aspect-[4/5] overflow-hidden bg-elevated">
               {p?.photoUrl ? (
-                <Image
+                <CmsImage
                   src={p.photoUrl}
                   alt={`Portrait of ${p?.name}`}
                   fill

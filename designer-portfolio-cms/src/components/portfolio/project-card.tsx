@@ -6,7 +6,7 @@ import { useRouter } from "@/lib/router";
 import type { Project } from "@/lib/types";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import Image from "next/image";
+import { CmsImage } from "@/components/shared/cms-image";
 
 /**
  * Editorial project card — asymmetric variants for grid rhythm.
@@ -46,8 +46,8 @@ export function ProjectCard({
       >
         <div className={cn("relative overflow-hidden bg-elevated", aspect)}>
           {project.thumbnailUrl || project.coverUrl ? (
-            <Image
-              src={project.thumbnailUrl ?? project.coverUrl ?? ""}
+            <CmsImage
+              src={project.thumbnailUrl ?? project.coverUrl}
               alt={project.title}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 620px"

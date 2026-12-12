@@ -228,6 +228,8 @@ export const adminApi = {
     if (alt) fd.append("alt", alt);
     return request<MediaAsset>("/api/v1/admin/media", { method: "POST", body: fd });
   },
+  createMediaLink: (payload: { url: string; folder: string; alt?: string; caption?: string }) =>
+    request<MediaAsset>("/api/v1/admin/media", { method: "POST", body: JSON.stringify(payload) }),
   updateMedia: (id: string, payload: { alt?: string; folder?: string; caption?: string }) =>
     request<MediaAsset>(`/api/v1/admin/media/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   deleteMedia: (id: string) =>
