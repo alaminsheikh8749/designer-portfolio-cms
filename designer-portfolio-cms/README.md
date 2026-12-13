@@ -200,13 +200,13 @@ back gracefully instead of breaking the layout.
   still selects the backend for local/Docker runs. Verify the proxy with
   `GET /api/schema` (expect `200`). Every `/api/*` route is affected; the
   homepage still loads because its server-side settings fetch fails silently.
-- **Uploaded images do not appear** — new uploads are served by Django at
-  `/uploads/…` and proxied through the `afterFiles` rewrite in `next.config.ts`.
-  On an older deployment that rewrite is missing, so the image URL returns a
-  Next.js 404. Redeploy to pick it up, and confirm the Render service has a
-  persistent disk mounted at `UPLOAD_ROOT` (otherwise uploads vanish on
-  restart). Demo `/uploads/demo/…` files are baked into the build and load even
-  when the proxy is broken.
+- **Uploaded images do not appear** — demo `/uploads/demo/…` files are baked
+  into the frontend build, but new uploads live only on the backend at
+  `UPLOAD_ROOT`. `src/app/uploads/[...path]/route.ts` forwards any `/uploads/…`
+  request that is not a built-in file to Django; requests for missing files
+  before that route existed returned a Next.js 404. Redeploy to pick it up, and
+  confirm the Render service has a persistent disk mounted at `UPLOAD_ROOT`
+  (otherwise uploads vanish on restart).
 - **First request is slow or times out** — Render's free tier sleeps after
   inactivity and a cold boot can take ~45–60 s, which may exceed Vercel's
   proxy timeout. Upgrade the Render plan or ping the service periodically to
