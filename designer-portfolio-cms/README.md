@@ -172,7 +172,7 @@ context. Both images also build when the context is only the project folder or
 only `backend/` (demo media is skipped in that case).
 
 **Managed hosting (live setup):** frontend → Vercel
-(`https://designer-portfolio-cms-iota.vercel.app`), API → Render
+(`https://designer-portfolio-cms-uz8c.vercel.app`), API → Render
 (`https://designer-portfolio-cms.onrender.com`), database → Supabase Postgres.
 Set `DJANGO_INTERNAL_URL` (the Render URL), the **same** `JWT_SECRET` on both
 services, `NEXT_PUBLIC_SITE_URL` (the Vercel URL), `DATABASE_URL`,
@@ -187,6 +187,27 @@ optimised) and **paste image link**. Google Drive file links
 render time by `src/lib/image-url.ts`; stored values are never rewritten, so
 existing local/external URLs keep working. Private/quota-limited links fall
 back gracefully instead of breaking the layout.
+
+### Troubleshooting the managed (Vercel + Render) setup
+
+- **`POST /api/v1/admin/auth/login` → 502 Bad Gateway with
+  `X-Vercel-Error: DNS_HOSTNAME_NOT_FOUND`** — Vercel cannot resolve the
+  rewrite destination in `next.config.ts`. It is built from
+  `DJANGO_INTERNAL_URL`, falling back to
+  `https://designer-portfolio-cms.onrender.com` when running on Vercel. A
+  stale or Docker-only value (`http://host.docker.internal:8000`,
+  `http://backend:8000`, or an old Render hostname) overrides that fallback.
+  In Vercel → Settings → Environment Variables set `DJANGO_INTERNAL_URL` to
+  the exact Render URL (no trailing slash) for Production/Preview, or delete
+  it to use the built-in default, then **redeploy** — rewrites are baked into
+  the build, so changing an env var alone is not enough. Verify with
+  `GET /api/schema` (expect `200`). The same failure affects every `/api/*`
+  route; the homepage still loads because its server-side settings fetch
+  fails silently.
+- **First request is slow or times out** — Render's free tier sleeps after
+  inactivity and a cold boot can take ~45–60 s, which may exceed Vercel's
+  proxy timeout. Upgrade the Render plan or ping the service periodically to
+  keep it warm.
 
 ## 8. Honest limitations
 
