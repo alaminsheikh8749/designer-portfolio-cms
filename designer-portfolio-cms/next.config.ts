@@ -7,11 +7,9 @@ import type { NextConfig } from "next";
  * always stays same-origin, so auth cookies and CSRF semantics are simple.
  */
 // Local dev starts Django itself; Vercel talks to the deployed Render API.
-const DJANGO =
-  process.env.DJANGO_INTERNAL_URL ??
-  (process.env.VERCEL
-    ? "https://designer-portfolio-cms.onrender.com"
-    : "http://host.docker.internal:8000");
+const DJANGO = process.env.VERCEL
+  ? "https://designer-portfolio-cms.onrender.com"
+  : (process.env.DJANGO_INTERNAL_URL ?? "http://host.docker.internal:8000");
 
 const nextConfig: NextConfig = {
   output: "standalone",

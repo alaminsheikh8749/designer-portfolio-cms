@@ -174,10 +174,11 @@ only `backend/` (demo media is skipped in that case).
 **Managed hosting (live setup):** frontend → Vercel
 (`https://designer-portfolio-cms-uz8c.vercel.app`), API → Render
 (`https://designer-portfolio-cms.onrender.com`), database → Supabase Postgres.
-Set `DJANGO_INTERNAL_URL` (the Render URL), the **same** `JWT_SECRET` on both
-services, `NEXT_PUBLIC_SITE_URL` (the Vercel URL), `DATABASE_URL`,
-`DJANGO_ALLOWED_HOSTS=*` and a persistent disk at `UPLOAD_ROOT`. Both URLs are
-also code defaults when running on Vercel. CORS is unnecessary (same-origin
+Set the **same** `JWT_SECRET` on both services, plus `NEXT_PUBLIC_SITE_URL`
+(the Vercel URL), `DATABASE_URL`, `DJANGO_ALLOWED_HOSTS=*` and a persistent
+disk at `UPLOAD_ROOT`. On Vercel the Render URL is a code default in
+`next.config.ts` and `layout.tsx`, so `DJANGO_INTERNAL_URL` is ignored there;
+it selects the backend for local/Docker runs only. CORS is unnecessary (same-origin
 rewrite); `/api/v1/*` and, when no local file matches, `/uploads/*` are proxied
 to Django (`next.config.ts`). See `SETUP.md` for the full step-by-step.
 
@@ -192,18 +193,20 @@ back gracefully instead of breaking the layout.
 
 - **`POST /api/v1/admin/auth/login` → 502 Bad Gateway with
   `X-Vercel-Error: DNS_HOSTNAME_NOT_FOUND`** — Vercel cannot resolve the
-  rewrite destination in `next.config.ts`. It is built from
-  `DJANGO_INTERNAL_URL`, falling back to
-  `https://designer-portfolio-cms.onrender.com` when running on Vercel. A
-  stale or Docker-only value (`http://host.docker.internal:8000`,
-  `http://backend:8000`, or an old Render hostname) overrides that fallback.
-  In Vercel → Settings → Environment Variables set `DJANGO_INTERNAL_URL` to
-  the exact Render URL (no trailing slash) for Production/Preview, or delete
-  it to use the built-in default, then **redeploy** — rewrites are baked into
-  the build, so changing an env var alone is not enough. Verify with
-  `GET /api/schema` (expect `200`). The same failure affects every `/api/*`
-  route; the homepage still loads because its server-side settings fetch
-  fails silently.
+  rewrite destination. `next.config.ts` now hardcodes the Render URL for
+  Vercel builds, so a stale or Docker-only `DJANGO_INTERNAL_URL` can no longer
+  cause this. **Redeploy** if you still see it — rewrites are baked into the
+  build, so the fix only lands after a new deployment. `DJANGO_INTERNAL_URL`
+  still selects the backend for local/Docker runs. Verify the proxy with
+  `GET /api/schema` (expect `200`). Every `/api/*` route is affected; the
+  homepage still loads because its server-side settings fetch fails silently.
+- **Uploaded images do not appear** — new uploads are served by Django at
+  `/uploads/…` and proxied through the `afterFiles` rewrite in `next.config.ts`.
+  On an older deployment that rewrite is missing, so the image URL returns a
+  Next.js 404. Redeploy to pick it up, and confirm the Render service has a
+  persistent disk mounted at `UPLOAD_ROOT` (otherwise uploads vanish on
+  restart). Demo `/uploads/demo/…` files are baked into the build and load even
+  when the proxy is broken.
 - **First request is slow or times out** — Render's free tier sleeps after
   inactivity and a cold boot can take ~45–60 s, which may exceed Vercel's
   proxy timeout. Upgrade the Render plan or ping the service periodically to

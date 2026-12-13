@@ -24,7 +24,7 @@ const playfair = Playfair_Display({
   style: ["normal", "italic"],
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://designer-portfolio-cms-iota.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://designer-portfolio-cms-uz8c.vercel.app";
 
 interface PublicSettingsShape {
   siteName?: string;
@@ -60,11 +60,9 @@ export const dynamic = "force-dynamic";
 
 async function fetchSettings(): Promise<PublicSettingsShape | null> {
   try {
-    const base =
-      process.env.DJANGO_INTERNAL_URL ??
-      (process.env.VERCEL
-        ? "https://designer-portfolio-cms.onrender.com"
-        : "http://host.docker.internal:8000");
+    const base = process.env.VERCEL
+      ? "https://designer-portfolio-cms.onrender.com"
+      : (process.env.DJANGO_INTERNAL_URL ?? "http://host.docker.internal:8000");
     const res = await fetch(`${base}/api/v1/settings`, {
       next: { revalidate: 15 },
       signal: AbortSignal.timeout(2500),

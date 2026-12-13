@@ -198,9 +198,12 @@ Done — **https://yourdomain.com** is live with auto-renewing TLS.
    probe, so Render's default check passes. Attach a **persistent disk** at the
    upload path (so uploads survive restarts).
 3. **Frontend → Vercel**: import the repo, Root Directory `designer-portfolio-cms`.
-   Env: `DJANGO_INTERNAL_URL=https://designer-portfolio-cms.onrender.com`,
-   `NEXT_PUBLIC_SITE_URL=https://designer-portfolio-cms-iota.vercel.app`, and the **same**
-   `JWT_SECRET` as Render. Redeploy after changing any env var.
+   Env: `NEXT_PUBLIC_SITE_URL=https://designer-portfolio-cms-uz8c.vercel.app`,
+   and the **same** `JWT_SECRET` as Render. `DJANGO_INTERNAL_URL` is ignored on
+   Vercel (the Render URL is a code default) and is only used for local/Docker
+   runs — setting it to a Docker-only host causes
+   `DNS_HOSTNAME_NOT_FOUND` on the deployed app. Redeploy after changing any
+   env var.
 
 `next.config.ts` proxies `/api/v1/*` to the backend, and falls back to the
 backend for `/uploads/*` only when the file is not in the Vercel build — so
